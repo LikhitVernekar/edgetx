@@ -26,6 +26,10 @@
 #include "switches.h"
 #include "input_mapping.h"
 
+#if defined(CROSSFIRE)
+  #include "telemetry/crossfire.h"
+#endif
+
 #define BIGSIZE       DBLSIZE
 #if defined (PCBTARANIS)
   #define LBOX_CENTERX  (LCD_W/4 + 12)
@@ -57,6 +61,28 @@
 #define RSSI_MAX      105
 #define CLOCK_X       53
 #define CLOCK_Y       57
+
+#if defined(CRSF_BLE_JOYSTICK)
+static const char STR_BLE_JOY_ON[] = "BT Joystick ON";
+static const char STR_BLE_JOY_OFF[] = "BT Joystick OFF";
+
+// "BT" badge where the RSSI bars live (there is no RF link in BLE mode)
+static void drawBleJoystickStatus()
+{
+  auto state = crsfBleGetState();
+  if (state == CRSF_BLE_OFF) return;
+  // steady when on, blinking while switching
+  LcdFlags flags = SMLSIZE | INVERS;
+  if (state != CRSF_BLE_ON) flags |= BLINK;
+  lcdDrawText(RSSSI_X + 4, RSSSI_Y - 7, "BT", flags);
+}
+
+static void checkBleJoystickError()
+{
+  const char* text = crsfBleErrorText(crsfBleTakeError());
+  if (text) POPUP_WARNING(text);
+}
+#endif
 
 #if defined(ASTERISK) || (!defined(USE_WATCHDOG) && !defined(SIMU)) || defined(LOG_TELEMETRY) || \
     defined(LOG_BLUETOOTH) || defined(DEBUG_LATENCY)
@@ -303,6 +329,17 @@ void displayBattVoltage()
 
 void onMainViewMenu(const char * result)
 {
+#if defined(CRSF_BLE_JOYSTICK)
+  if (result == STR_BLE_JOY_ON) {
+    crsfBleRequest(true);
+    return;
+  }
+  if (result == STR_BLE_JOY_OFF) {
+    crsfBleRequest(false);
+    return;
+  }
+#endif
+
   if (result == STR_RESET_TIMER1) {
     timerReset(0);
   }
@@ -393,6 +430,14 @@ void menuMainView(event_t event)
       break;
 
     case EVT_KEY_CONTEXT_MENU:
+#if defined(CRSF_BLE_JOYSTICK)
+      // first entry: long press ENTER, then ENTER again toggles BT joystick
+      if (crsfBleAvailable()) {
+        POPUP_MENU_ADD_ITEM(crsfBleGetState() == CRSF_BLE_OFF
+                                ? STR_BLE_JOY_ON
+                                : STR_BLE_JOY_OFF);
+      }
+#endif
       if (modelHasNotes()) {
         POPUP_MENU_ADD_ITEM(STR_VIEW_NOTES);
       }
@@ -602,7 +647,15 @@ void menuMainView(event_t event)
     if (isAsteriskDisplayed()) {
       lcdDrawChar(REBOOT_X, 1, '!', INVERS|BLINK);
     }
+
+#if defined(CRSF_BLE_JOYSTICK)
+    drawBleJoystickStatus();
+#endif
   }
+
+#if defined(CRSF_BLE_JOYSTICK)
+  checkBleJoystickError();
+#endif
 
 #if defined(GVARS)
   if (gvarDisplayTimer > 0) {

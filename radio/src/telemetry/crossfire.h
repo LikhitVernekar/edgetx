@@ -205,3 +205,45 @@ const uint8_t CROSSFIRE_FRAME_PERIODS[] = {
 #endif
 
 #define CROSSFIRE_TELEM_MIRROR_BAUDRATE   115200
+
+// ---------------------------------------------------------------------------
+// ExpressLRS "BLE Joystick" quick toggle for an internal ELRS module.
+//
+// Drives the same CRSF parameter command the ExpressLRS Lua script uses
+// ("BLE Joystick"), so Bluetooth can be switched on/off from the main view
+// without opening the Lua tool. In BLE Joystick mode ELRS shuts the RF radio
+// down (Radio.End()), so nothing is transmitted. Turning it off sends the
+// command "cancel", which makes the ELRS module reboot into normal mode.
+// ---------------------------------------------------------------------------
+#if defined(CROSSFIRE) && defined(LUA) && defined(HARDWARE_INTERNAL_MODULE)
+#define CRSF_BLE_JOYSTICK
+
+enum CrsfBleState : uint8_t {
+  CRSF_BLE_OFF,
+  CRSF_BLE_STARTING,
+  CRSF_BLE_ON,
+  CRSF_BLE_STOPPING,
+};
+
+enum CrsfBleError : uint8_t {
+  CRSF_BLE_ERR_NONE,
+  CRSF_BLE_ERR_NO_MODULE,    // internal module is not running CRSF
+  CRSF_BLE_ERR_LINK_ACTIVE,  // a receiver is connected: refuse to drop it
+  CRSF_BLE_ERR_NOT_FOUND,    // module has no "BLE Joystick" command
+  CRSF_BLE_ERR_TIMEOUT,      // module did not answer
+};
+
+// True when the internal module runs CRSF (so the toggle makes sense)
+bool crsfBleAvailable();
+// Ask for BLE Joystick on/off. Safe to call from the UI task.
+void crsfBleRequest(bool enable);
+CrsfBleState crsfBleGetState();
+// Returns the last error (CrsfBleError) and clears it.
+uint8_t crsfBleTakeError();
+const char* crsfBleErrorText(uint8_t error);
+
+// Internal hooks (telemetry task)
+void crsfBleWakeup();
+void crsfBleProcessFrame(uint8_t module, const uint8_t* rxBuffer,
+                         uint8_t rxBufferCount);
+#endif

@@ -1,0 +1,37 @@
+---
+# Personal build: Jumper T-Pro V2 (internal ELRS) with the BT joystick toggle.
+# Runs on every push, or by hand from the Actions tab ("Run workflow").
+name: Build T-Pro V2 firmware
+on:
+  workflow_dispatch:
+  push:
+
+jobs:
+  build:
+    name: Build tprov2
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/edgetx/edgetx-dev:2.12
+      volumes:
+        - ${{ github.workspace }}:/src
+    steps:
+      - name: Check out the repo
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Build tprov2
+        env:
+          FLAVOR: tprov2
+          EXTRA_OPTIONS: -DDEFAULT_INTERNAL_MODULE=CROSSFIRE
+          CMAKE_BUILD_PARALLEL_LEVEL: 4
+        run: ./tools/build-gh.sh
+
+      - name: Upload firmware
+        uses: actions/upload-artifact@v4
+        with:
+          name: firmware-tprov2-bt
+          path: |
+            *.bin
+            *.uf2
+          retention-days: 30

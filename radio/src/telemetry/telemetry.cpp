@@ -300,6 +300,10 @@ void telemetryWakeup()
   }
   _telemetryIsPolling = false;
 
+#if defined(CRSF_BLE_JOYSTICK)
+  crsfBleWakeup();
+#endif
+
   for (int i = 0; i < MAX_TELEMETRY_SENSORS; i++) {
     const TelemetrySensor& sensor = g_model.telemetrySensors[i];
     if (sensor.type == TELEM_TYPE_CALCULATED) {
